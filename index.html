@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Canal OAB – Controle de Horas</title>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: Arial, sans-serif;
+      background: #f0f2f5;
+      color: #333;
+      min-height: 100vh;
+    }
+
+    /* ── LOGIN ─────────────────────────────────────────── */
+    #tela-login {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      padding: 20px;
+    }
+
+    .card-login {
+      background: #fff;
+      border-radius: 12px;
+      box-shadow: 0 2px 16px rgba(0,0,0,.12);
+      padding: 48px 40px;
+      max-width: 400px;
+      width: 100%;
+      text-align: center;
+    }
+
+    .card-login .logo {
+      font-size: 2.2rem;
+      font-weight: 700;
+      color: #003366;
+      margin-bottom: 6px;
+    }
+
+    .card-login .subtitulo {
+      color: #666;
+      margin-bottom: 32px;
+      font-size: .95rem;
+    }
+
+    /* ── TOPO (dashboard) ──────────────────────────────── */
+    #tela-dashboard { display: none; }
+
+    header {
+      background: #003366;
+      color: #fff;
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    header .marca { font-size: 1.2rem; font-weight: 700; }
+
+    .info-usuario {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: .9rem;
+    }
+
+    .info-usuario img {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 2px solid #fff;
+    }
+
+    #btn-logout {
+      background: transparent;
+      border: 1px solid rgba(255,255,255,.6);
+      color: #fff;
+      border-radius: 6px;
+      padding: 4px 12px;
+      cursor: pointer;
+      font-size: .85rem;
+    }
+    #btn-logout:hover { background: rgba(255,255,255,.15); }
+
+    /* ── CONTEÚDO PRINCIPAL ────────────────────────────── */
+    main {
+      max-width: 860px;
+      margin: 30px auto;
+      padding: 0 16px;
+    }
+
+    /* ── CARD RELÓGIO / PONTO ─────────────────────────── */
+    .card-ponto {
+      background: #fff;
+      border-radius: 12px;
+      box-shadow: 0 2px 10px rgba(0,0,0,.08);
+      padding: 32px;
+      text-align: center;
+      margin-bottom: 24px;
+    }
+
+    .data-hora {
+      font-size: 2.6rem;
+      font-weight: 700;
+      color: #003366;
+      letter-spacing: 2px;
+    }
+
+    .data-hoje {
+      color: #666;
+      font-size: 1rem;
+      margin-top: 4px;
+      margin-bottom: 24px;
+    }
+
+    .badge-status {
+      display: inline-block;
+      padding: 4px 14px;
+      border-radius: 99px;
+      font-size: .82rem;
+      font-weight: 700;
+      margin-bottom: 24px;
+    }
+    .status-presente { background: #d4edda; color: #155724; }
+    .status-ausente  { background: #f8d7da; color: #721c24; }
+
+    .botoes-ponto {
+      display: flex;
+      gap: 16px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    .btn-ponto {
+      padding: 14px 36px;
+      border: none;
+      border-radius: 8px;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: opacity .2s, transform .1s;
+    }
+    .btn-ponto:active { transform: scale(.97); }
+    .btn-ponto:disabled { opacity: .45; cursor: not-allowed; }
+
+    #btn-entrada { background: #28a745; color: #fff; }
+    #btn-saida   { background: #dc3545; color: #fff; }
+
+    /* ── RESUMO DO DIA ─────────────────────────────────── */
+    .grid-resumo {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+
+    .card-resumo {
+      background: #fff;
+      border-radius: 12px;
+      box-shadow: 0 2px 10px rgba(0,0,0,.08);
+      padding: 20px;
+      text-align: center;
+    }
+
+    .card-resumo .valor {
+      font-size: 1.8rem;
+      font-weight: 700;
+      color: #003366;
+    }
+
+    .card-resumo .rotulo {
+      font-size: .8rem;
+      color: #888;
+      margin-top: 4px;
+      text-transform: uppercase;
+      letter-spacing: .5px;
+    }
+
+    /* ── TABELA DE REGISTROS ───────────────────────────── */
+    .card-tabela {
+      background: #fff;
+      border-radius: 12px;
+      box-shadow: 0 2px 10px rgba(0,0,0,.08);
+      padding: 24px;
+      margin-bottom: 32px;
+    }
+
+    .card-tabela h2 {
+      font-size: 1rem;
+      font-weight: 700;
+      color: #003366;
+      margin-bottom: 16px;
+    }
+
+    .filtro-periodo {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .filtro-periodo label { font-size: .85rem; color: #555; }
+
+    .filtro-periodo input[type="date"] {
+      border: 1px solid #ccc;
+      border-radius: 6px;
+      padding: 5px 10px;
+      font-size: .85rem;
+    }
+
+    .filtro-periodo button {
+      padding: 5px 14px;
+      border: none;
+      border-radius: 6px;
+      background: #003366;
+      color: #fff;
+      font-size: .85rem;
+      cursor: pointer;
+    }
+    .filtro-periodo button:hover { opacity: .85; }
+
+    .tabela-wrap { overflow-x: auto; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: .88rem;
+    }
+
+    thead th {
+      background: #003366;
+      color: #fff;
+      padding: 10px 14px;
+      text-align: left;
+      white-space: nowrap;
+    }
+
+    tbody tr:nth-child(even) { background: #f8f9fa; }
+
+    tbody td {
+      padding: 9px 14px;
+      border-bottom: 1px solid #eee;
+    }
+
+    .tipo-entrada { color: #28a745; font-weight: 700; }
+    .tipo-saida   { color: #dc3545; font-weight: 700; }
+
+    .sem-registros {
+      text-align: center;
+      color: #aaa;
+      padding: 30px 0;
+      font-style: italic;
+    }
+
+    /* ── RESPONSIVO ────────────────────────────────────── */
+    @media (max-width: 480px) {
+      .data-hora { font-size: 2rem; }
+      .btn-ponto { padding: 12px 24px; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ════════════════ TELA DE LOGIN ════════════════ -->
+<div id="tela-login">
+  <div class="card-login">
+    <div class="logo">Canal OAB</div>
+    <p class="subtitulo">Sistema de Controle de Horas</p>
+    <div
+      id="g_id_onload"
+      data-client_id="721487837675-2qmg2m7742j5110l1b4tqfbml4kgnvjr.apps.googleusercontent.com"
+      data-callback="onGoogleSignIn"
+      data-auto_prompt="false">
+    </div>
+    <div class="g_id_signin" data-type="standard" data-size="large" data-theme="outline" data-text="signin_with" data-shape="rectangular" data-logo_alignment="left"></div>
+  </div>
+</div>
+
+<!-- ════════════════ TELA DE DASHBOARD ════════════════ -->
+<div id="tela-dashboard">
+  <header>
+    <div class="marca">Canal OAB &mdash; Controle de Horas</div>
+    <div class="info-usuario">
+      <img id="foto-usuario" src="" alt="Foto" />
+      <span id="nome-usuario"></span>
+      <button id="btn-logout">Sair</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- Card de ponto -->
+    <div class="card-ponto">
+      <div class="data-hora" id="relogio">00:00:00</div>
+      <div class="data-hoje" id="data-hoje"></div>
+      <div class="badge-status status-ausente" id="badge-status">Sem registro hoje</div>
+      <div class="botoes-ponto">
+        <button class="btn-ponto" id="btn-entrada">&#9654; Registrar Entrada</button>
+        <button class="btn-ponto" id="btn-saida" disabled>&#9632; Registrar Saída</button>
+      </div>
+    </div>
+
+    <!-- Resumo do dia -->
+    <div class="grid-resumo">
+      <div class="card-resumo">
+        <div class="valor" id="res-entrada">--:--</div>
+        <div class="rotulo">Entrada</div>
+      </div>
+      <div class="card-resumo">
+        <div class="valor" id="res-saida">--:--</div>
+        <div class="rotulo">Saída</div>
+      </div>
+      <div class="card-resumo">
+        <div class="valor" id="res-total">00:00</div>
+        <div class="rotulo">Horas Trabalhadas</div>
+      </div>
+      <div class="card-resumo">
+        <div class="valor" id="res-saldo" style="color:#28a745">--:--</div>
+        <div class="rotulo">Saldo (meta 8h)</div>
+      </div>
+    </div>
+
+    <!-- Tabela de registros -->
+    <div class="card-tabela">
+      <h2>Histórico de Registros</h2>
+      <div class="filtro-periodo">
+        <label>De: <input type="date" id="filtro-inicio" /></label>
+        <label>Até: <input type="date" id="filtro-fim" /></label>
+        <button onclick="renderTabela()">Filtrar</button>
+        <button onclick="limparFiltro()">Hoje</button>
+        <button onclick="exportarCSV()" style="background:#28a745">&#8595; Exportar CSV</button>
+      </div>
+      <div class="tabela-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Data</th>
+              <th>Tipo</th>
+              <th>Horário</th>
+              <th>Horas Trabalhadas</th>
+            </tr>
+          </thead>
+          <tbody id="corpo-tabela">
+            <tr><td colspan="4" class="sem-registros">Nenhum registro encontrado.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script>
+// ─── Cole aqui a URL do seu Apps Script quando configurar o backend ───────────
+const WEB_APP_URL = "https://script.google.com/macros/s/SEU_DEPLOY_ID/exec";
+// ─────────────────────────────────────────────────────────────────────────────
+
+const CHAVE_USUARIO   = 'oab_usuario';
+const CHAVE_REGISTROS = 'oab_registros';
+const META_DIARIA_MS  = 8 * 60 * 60 * 1000; // 8 horas
+
+// ── Utilidades ────────────────────────────────────────────────────────────────
+
+function parseJwt(token) {
+  const b64 = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+  return JSON.parse(decodeURIComponent(
+    atob(b64).split('').map(c => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2)).join('')
+  ));
+}
+
+function hojeISO() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function formatarHora(dateMs) {
+  return new Date(dateMs).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+}
+
+function formatarData(dateMs) {
+  return new Date(dateMs).toLocaleDateString('pt-BR');
+}
+
+function msDuracaoParaTexto(ms) {
+  if (ms < 0) return '--:--';
+  const h = Math.floor(ms / 3600000);
+  const m = Math.floor((ms % 3600000) / 60000);
+  return `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}`;
+}
+
+// ── Armazenamento ─────────────────────────────────────────────────────────────
+
+function carregarRegistros() {
+  return JSON.parse(localStorage.getItem(CHAVE_REGISTROS) || '[]');
+}
+
+function salvarRegistros(lista) {
+  localStorage.setItem(CHAVE_REGISTROS, JSON.stringify(lista));
+}
+
+function carregarUsuario() {
+  return JSON.parse(localStorage.getItem(CHAVE_USUARIO) || 'null');
+}
+
+function salvarUsuario(u) {
+  localStorage.setItem(CHAVE_USUARIO, JSON.stringify(u));
+}
+
+// ── Autenticação ──────────────────────────────────────────────────────────────
+
+function onGoogleSignIn(resp) {
+  const payload = parseJwt(resp.credential);
+  const usuario = {
+    nome:  payload.name,
+    email: payload.email,
+    foto:  payload.picture,
+    token: resp.credential
+  };
+  salvarUsuario(usuario);
+  iniciarDashboard(usuario);
+
+  // Sync opcional com Apps Script
+  if (!WEB_APP_URL.includes('SEU_DEPLOY_ID')) {
+    fetch(WEB_APP_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'acao=login&id_token=' + encodeURIComponent(resp.credential)
+    }).catch(() => {}); // silencia erros de rede
+  }
+}
+
+document.getElementById('btn-logout').addEventListener('click', () => {
+  localStorage.removeItem(CHAVE_USUARIO);
+  document.getElementById('tela-dashboard').style.display = 'none';
+  document.getElementById('tela-login').style.display = 'flex';
+  if (window.google && google.accounts) {
+    google.accounts.id.disableAutoSelect();
+  }
+});
+
+// ── Relógio ───────────────────────────────────────────────────────────────────
+
+function iniciarRelogio() {
+  function tick() {
+    const agora = new Date();
+    document.getElementById('relogio').textContent =
+      agora.toLocaleTimeString('pt-BR');
+    document.getElementById('data-hoje').textContent =
+      agora.toLocaleDateString('pt-BR', { weekday:'long', day:'2-digit', month:'long', year:'numeric' });
+    atualizarResumo();
+  }
+  tick();
+  setInterval(tick, 1000);
+}
+
+// ── Registrar Ponto ───────────────────────────────────────────────────────────
+
+function registrarPonto(tipo) {
+  const usuario = carregarUsuario();
+  const lista   = carregarRegistros();
+  const agora   = Date.now();
+  const registro = {
+    id: agora,
+    email: usuario.email,
+    nome: usuario.nome,
+    tipo,
+    timestamp: agora,
+    data: hojeISO()
+  };
+  lista.push(registro);
+  salvarRegistros(lista);
+  atualizarInterface();
+
+  // Sync opcional
+  if (!WEB_APP_URL.includes('SEU_DEPLOY_ID')) {
+    fetch(WEB_APP_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: `acao=ponto&tipo=${tipo}&email=${encodeURIComponent(usuario.email)}&timestamp=${agora}`
+    }).catch(() => {});
+  }
+}
+
+document.getElementById('btn-entrada').addEventListener('click', () => registrarPonto('entrada'));
+document.getElementById('btn-saida').addEventListener('click',   () => registrarPonto('saida'));
+
+// ── Interface ─────────────────────────────────────────────────────────────────
+
+function atualizarInterface() {
+  const hoje = hojeISO();
+  const registros = carregarRegistros().filter(r => r.data === hoje);
+
+  const entradas = registros.filter(r => r.tipo === 'entrada');
+  const saidas   = registros.filter(r => r.tipo === 'saida');
+  const temEntrada = entradas.length > 0;
+  const ultimaSaida = saidas.length > 0 ? saidas[saidas.length - 1] : null;
+
+  const badge = document.getElementById('badge-status');
+  const btnEntrada = document.getElementById('btn-entrada');
+  const btnSaida   = document.getElementById('btn-saida');
+
+  if (!temEntrada) {
+    badge.textContent = 'Sem registro hoje';
+    badge.className = 'badge-status status-ausente';
+    btnEntrada.disabled = false;
+    btnSaida.disabled   = true;
+  } else if (!ultimaSaida || entradas[entradas.length - 1].timestamp > (ultimaSaida ? ultimaSaida.timestamp : 0)) {
+    badge.textContent = 'Presente';
+    badge.className = 'badge-status status-presente';
+    btnEntrada.disabled = true;
+    btnSaida.disabled   = false;
+  } else {
+    badge.textContent = 'Jornada encerrada';
+    badge.className = 'badge-status status-ausente';
+    btnEntrada.disabled = false;
+    btnSaida.disabled   = true;
+  }
+
+  atualizarResumo();
+  renderTabela();
+}
+
+function atualizarResumo() {
+  const hoje = hojeISO();
+  const registros = carregarRegistros().filter(r => r.data === hoje);
+  const entradas = registros.filter(r => r.tipo === 'entrada').sort((a,b) => a.timestamp - b.timestamp);
+  const saidas   = registros.filter(r => r.tipo === 'saida').sort((a,b) => a.timestamp - b.timestamp);
+
+  // Primeira entrada e última saída do dia
+  const primeiraEntrada = entradas.length > 0 ? entradas[0].timestamp : null;
+  const ultimaSaida     = saidas.length > 0   ? saidas[saidas.length - 1].timestamp : null;
+
+  document.getElementById('res-entrada').textContent =
+    primeiraEntrada ? formatarHora(primeiraEntrada) : '--:--';
+  document.getElementById('res-saida').textContent =
+    ultimaSaida ? formatarHora(ultimaSaida) : '--:--';
+
+  // Calcula total trabalhado emparelhando entradas/saídas
+  let totalMs = 0;
+  const pares = Math.min(entradas.length, saidas.length);
+  for (let i = 0; i < pares; i++) {
+    if (saidas[i] && entradas[i] && saidas[i].timestamp > entradas[i].timestamp) {
+      totalMs += saidas[i].timestamp - entradas[i].timestamp;
+    }
+  }
+  // Se ainda está trabalhando (entrada sem saída correspondente), conta até agora
+  if (entradas.length > saidas.length) {
+    totalMs += Date.now() - entradas[saidas.length].timestamp;
+  }
+
+  document.getElementById('res-total').textContent = msDuracaoParaTexto(totalMs);
+
+  const saldo = totalMs - META_DIARIA_MS;
+  const elSaldo = document.getElementById('res-saldo');
+  elSaldo.textContent = (saldo >= 0 ? '+' : '-') + msDuracaoParaTexto(Math.abs(saldo));
+  elSaldo.style.color = saldo >= 0 ? '#28a745' : '#dc3545';
+}
+
+// ── Tabela de registros ───────────────────────────────────────────────────────
+
+function renderTabela() {
+  const inicio = document.getElementById('filtro-inicio').value;
+  const fim    = document.getElementById('filtro-fim').value;
+
+  let lista = carregarRegistros();
+  if (inicio) lista = lista.filter(r => r.data >= inicio);
+  if (fim)    lista = lista.filter(r => r.data <= fim);
+  lista.sort((a, b) => b.timestamp - a.timestamp);
+
+  // Agrupa por data para exibir horas trabalhadas por par
+  const totalPorData = {};
+  const listaOrdenada = [...lista].sort((a, b) => a.timestamp - b.timestamp);
+  const datas = [...new Set(listaOrdenada.map(r => r.data))];
+
+  datas.forEach(data => {
+    const dodia   = listaOrdenada.filter(r => r.data === data);
+    const entradas = dodia.filter(r => r.tipo === 'entrada');
+    const saidas   = dodia.filter(r => r.tipo === 'saida');
+    let totalMs = 0;
+    const pares = Math.min(entradas.length, saidas.length);
+    for (let i = 0; i < pares; i++) {
+      if (saidas[i].timestamp > entradas[i].timestamp) {
+        totalMs += saidas[i].timestamp - entradas[i].timestamp;
+      }
+    }
+    totalPorData[data] = totalMs;
+  });
+
+  const corpo = document.getElementById('corpo-tabela');
+  if (lista.length === 0) {
+    corpo.innerHTML = '<tr><td colspan="4" class="sem-registros">Nenhum registro encontrado.</td></tr>';
+    return;
+  }
+
+  corpo.innerHTML = lista.map(r => `
+    <tr>
+      <td>${formatarData(r.timestamp)}</td>
+      <td class="tipo-${r.tipo}">${r.tipo === 'entrada' ? '&#9654; Entrada' : '&#9632; Saída'}</td>
+      <td>${formatarHora(r.timestamp)}</td>
+      <td>${r.tipo === 'saida' ? msDuracaoParaTexto(totalPorData[r.data]) : '—'}</td>
+    </tr>
+  `).join('');
+}
+
+function limparFiltro() {
+  const hoje = hojeISO();
+  document.getElementById('filtro-inicio').value = hoje;
+  document.getElementById('filtro-fim').value    = hoje;
+  renderTabela();
+}
+
+// ── Exportar CSV ──────────────────────────────────────────────────────────────
+
+function exportarCSV() {
+  const inicio = document.getElementById('filtro-inicio').value;
+  const fim    = document.getElementById('filtro-fim').value;
+  let lista = carregarRegistros();
+  if (inicio) lista = lista.filter(r => r.data >= inicio);
+  if (fim)    lista = lista.filter(r => r.data <= fim);
+  lista.sort((a, b) => a.timestamp - b.timestamp);
+
+  const linhas = [['Data', 'Tipo', 'Horário', 'Email']];
+  lista.forEach(r => {
+    linhas.push([
+      formatarData(r.timestamp),
+      r.tipo,
+      formatarHora(r.timestamp),
+      r.email
+    ]);
+  });
+
+  const csv = linhas.map(l => l.map(c => `"${c}"`).join(',')).join('\n');
+  const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  a.href = url;
+  a.download = `ponto_${hojeISO()}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+// ── Inicialização ─────────────────────────────────────────────────────────────
+
+function iniciarDashboard(usuario) {
+  document.getElementById('tela-login').style.display    = 'none';
+  document.getElementById('tela-dashboard').style.display = 'block';
+  document.getElementById('nome-usuario').textContent    = usuario.nome;
+  document.getElementById('foto-usuario').src            = usuario.foto;
+
+  // Filtro padrão: hoje
+  const hoje = hojeISO();
+  document.getElementById('filtro-inicio').value = hoje;
+  document.getElementById('filtro-fim').value    = hoje;
+
+  iniciarRelogio();
+  atualizarInterface();
+}
+
+// Verifica se já há sessão salva
+window.addEventListener('load', () => {
+  const usuario = carregarUsuario();
+  if (usuario) {
+    iniciarDashboard(usuario);
+  }
+});
+</script>
+</body>
+</html>
